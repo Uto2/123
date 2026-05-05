@@ -1,0 +1,329 @@
+-- ============================================================
+--  NinjaVan PH — Full Database Creation Script
+--  Compatible with: MySQL 5.7+ / MariaDB 10.3+
+--
+--  HOW TO USE (MySQL Command Line):
+--    mysql -u root -p < NinjaVanPH_backup.txt
+--
+--  OR paste directly into phpMyAdmin → SQL tab
+-- ============================================================
+
+SET FOREIGN_KEY_CHECKS = 0;
+SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
+SET NAMES utf8mb4;
+
+-- ============================================================
+-- Create & Select Database
+-- ============================================================
+CREATE DATABASE IF NOT EXISTS `NinjaVanPH`
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE `NinjaVanPH`;
+
+-- ============================================================
+-- Table: ADMIN_ACCOUNT
+-- Separate admin login (not in USER_ACCOUNT)
+-- ============================================================
+DROP TABLE IF EXISTS `ADMIN_ACCOUNT`;
+CREATE TABLE `ADMIN_ACCOUNT` (
+  `Adm_ID`    VARCHAR(20)  NOT NULL,
+  `Adm_Name`  VARCHAR(100) NOT NULL,
+  `Adm_Email` VARCHAR(100) NOT NULL UNIQUE,
+  `Adm_Pass`  VARCHAR(255) NOT NULL,
+  PRIMARY KEY (`Adm_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: HUB
+-- Physical hubs/warehouses
+-- ============================================================
+DROP TABLE IF EXISTS `HUB`;
+CREATE TABLE `HUB` (
+  `Hub_ID`    VARCHAR(20)  NOT NULL,
+  `Hub_Name`  VARCHAR(100) NOT NULL,
+  `Hub_Addr`  VARCHAR(255) DEFAULT NULL,
+  `Hub_Phone` VARCHAR(20)  DEFAULT NULL,
+  `Hub_Type`  VARCHAR(50)  DEFAULT 'Distribution Center',
+  `Hub_Area`  VARCHAR(100) DEFAULT NULL,
+  PRIMARY KEY (`Hub_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: SERVICE_TYPE
+-- Delivery service levels
+-- ============================================================
+DROP TABLE IF EXISTS `SERVICE_TYPE`;
+CREATE TABLE `SERVICE_TYPE` (
+  `Svc_ID`   VARCHAR(20)  NOT NULL,
+  `Svc_Name` VARCHAR(100) NOT NULL,
+  PRIMARY KEY (`Svc_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: USER_ACCOUNT
+-- All non-admin users: shipper, staff, rider
+-- ============================================================
+DROP TABLE IF EXISTS `USER_ACCOUNT`;
+CREATE TABLE `USER_ACCOUNT` (
+  `Usr_ID`      VARCHAR(20)  NOT NULL,
+  `Usr_Name`    VARCHAR(100) NOT NULL,
+  `Usr_Email`   VARCHAR(100) NOT NULL UNIQUE,
+  `Usr_Pass`    VARCHAR(255) NOT NULL,
+  `Usr_Phone`   VARCHAR(20)  DEFAULT NULL,
+  `Usr_Type`    VARCHAR(20)  NOT NULL DEFAULT 'shipper'
+                  COMMENT 'shipper | staff | rider',
+  `Usr_Status`  VARCHAR(20)  NOT NULL DEFAULT 'Active'
+                  COMMENT 'Active | Suspended | Pending',
+  `Usr_DateReg` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`Usr_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: SHIPPER
+-- Business profile linked to USER_ACCOUNT
+-- ============================================================
+DROP TABLE IF EXISTS `SHIPPER`;
+CREATE TABLE `SHIPPER` (
+  `Shpr_ID`       VARCHAR(20)  NOT NULL,
+  `Shpr_UsrID`    VARCHAR(20)  NOT NULL,
+  `Shpr_BizName`  VARCHAR(100) DEFAULT NULL,
+  `Shpr_PickAddr` VARCHAR(255) DEFAULT NULL,
+  PRIMARY KEY (`Shpr_ID`),
+  CONSTRAINT `fk_shipper_user`
+    FOREIGN KEY (`Shpr_UsrID`) REFERENCES `USER_ACCOUNT`(`Usr_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: STAFF
+-- Hub staff profile linked to USER_ACCOUNT
+-- ============================================================
+DROP TABLE IF EXISTS `STAFF`;
+CREATE TABLE `STAFF` (
+  `Stf_ID`    VARCHAR(20) NOT NULL,
+  `Stf_UsrID` VARCHAR(20) NOT NULL,
+  `Stf_HubID` VARCHAR(20) NOT NULL,
+  `Stf_Role`  VARCHAR(50) DEFAULT 'Branch Staff',
+  PRIMARY KEY (`Stf_ID`),
+  CONSTRAINT `fk_staff_user`
+    FOREIGN KEY (`Stf_UsrID`) REFERENCES `USER_ACCOUNT`(`Usr_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_staff_hub`
+    FOREIGN KEY (`Stf_HubID`) REFERENCES `HUB`(`Hub_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: RIDER
+-- Delivery rider profile
+-- ============================================================
+DROP TABLE IF EXISTS `RIDER`;
+CREATE TABLE `RIDER` (
+  `Rdr_ID`     VARCHAR(20)  NOT NULL,
+  `Rdr_UsrID`  VARCHAR(20)  NULL DEFAULT NULL,
+  `Rdr_Name`   VARCHAR(100) NOT NULL,
+  `Rdr_Phone`  VARCHAR(20)  DEFAULT NULL,
+  `Rdr_VhcTyp` VARCHAR(50)  DEFAULT NULL
+                 COMMENT 'e.g. Motorcycle, Bicycle, Van',
+  `Rdr_HubID`  VARCHAR(20)  DEFAULT NULL,
+  `Rdr_Status` VARCHAR(20)  NOT NULL DEFAULT 'Active'
+                 COMMENT 'Active | Inactive',
+  PRIMARY KEY (`Rdr_ID`),
+  CONSTRAINT `fk_rider_user`
+    FOREIGN KEY (`Rdr_UsrID`) REFERENCES `USER_ACCOUNT`(`Usr_ID`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_rider_hub`
+    FOREIGN KEY (`Rdr_HubID`) REFERENCES `HUB`(`Hub_ID`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: RECIPIENT
+-- Delivery recipient info per parcel
+-- ============================================================
+DROP TABLE IF EXISTS `RECIPIENT`;
+CREATE TABLE `RECIPIENT` (
+  `Rcpt_ID`    VARCHAR(20)  NOT NULL,
+  `Rcpt_Name`  VARCHAR(100) NOT NULL,
+  `Rcpt_Phone` VARCHAR(20)  DEFAULT NULL,
+  `Rcpt_Addr`  VARCHAR(255) DEFAULT NULL,
+  `Rcpt_Area`  VARCHAR(100) DEFAULT NULL,
+  PRIMARY KEY (`Rcpt_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: PARCEL
+-- Physical parcel details
+-- ============================================================
+DROP TABLE IF EXISTS `PARCEL`;
+CREATE TABLE `PARCEL` (
+  `Pcl_ID`     VARCHAR(20)    NOT NULL,
+  `Pcl_Wght`   DECIMAL(8,2)   DEFAULT NULL COMMENT 'Weight in kg',
+  `Pcl_IsCOD`  TINYINT(1)     NOT NULL DEFAULT 0
+                 COMMENT '1 = Cash on Delivery',
+  `Pcl_RcptID` VARCHAR(20)    NOT NULL,
+  PRIMARY KEY (`Pcl_ID`),
+  CONSTRAINT `fk_parcel_rcpt`
+    FOREIGN KEY (`Pcl_RcptID`) REFERENCES `RECIPIENT`(`Rcpt_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: ORDER
+-- Core order record (backtick because ORDER is reserved)
+-- ============================================================
+DROP TABLE IF EXISTS `ORDER`;
+CREATE TABLE `ORDER` (
+  `Ord_ID`     VARCHAR(20) NOT NULL,
+  `Ord_ShprID` VARCHAR(20) NOT NULL,
+  `Ord_PclID`  VARCHAR(20) NOT NULL,
+  `Ord_SvcID`  VARCHAR(20) NOT NULL,
+  `Ord_Status` VARCHAR(30) NOT NULL DEFAULT 'Staging'
+                 COMMENT 'Staging|Pending Pickup|In Transit|Delivered|RTS',
+  `Ord_CrtdDt` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`Ord_ID`),
+  CONSTRAINT `fk_order_shipper`
+    FOREIGN KEY (`Ord_ShprID`) REFERENCES `SHIPPER`(`Shpr_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_order_parcel`
+    FOREIGN KEY (`Ord_PclID`) REFERENCES `PARCEL`(`Pcl_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_order_service`
+    FOREIGN KEY (`Ord_SvcID`) REFERENCES `SERVICE_TYPE`(`Svc_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: AIRWAY_BILL
+-- Tracking number for each order
+-- ============================================================
+DROP TABLE IF EXISTS `AIRWAY_BILL`;
+CREATE TABLE `AIRWAY_BILL` (
+  `AWB_ID`     VARCHAR(20) NOT NULL,
+  `AWB_TrkNum` VARCHAR(50) NOT NULL UNIQUE
+                 COMMENT 'e.g. NV1234567890PH',
+  `AWB_OrdID`  VARCHAR(20) NOT NULL,
+  PRIMARY KEY (`AWB_ID`),
+  CONSTRAINT `fk_awb_order`
+    FOREIGN KEY (`AWB_OrdID`) REFERENCES `ORDER`(`Ord_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: SHIPPING_FEE
+-- Fee calculated per order
+-- ============================================================
+DROP TABLE IF EXISTS `SHIPPING_FEE`;
+CREATE TABLE `SHIPPING_FEE` (
+  `Fee_ID`    VARCHAR(20)   NOT NULL,
+  `Fee_OrdID` VARCHAR(20)   NOT NULL UNIQUE,
+  `Fee_Total` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  PRIMARY KEY (`Fee_ID`),
+  CONSTRAINT `fk_fee_order`
+    FOREIGN KEY (`Fee_OrdID`) REFERENCES `ORDER`(`Ord_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: SHIPMENT
+-- Tracks the movement/status of an order in transit
+-- ============================================================
+DROP TABLE IF EXISTS `SHIPMENT`;
+CREATE TABLE `SHIPMENT` (
+  `Shpm_ID`     VARCHAR(20) NOT NULL,
+  `Shpm_OrdID`  VARCHAR(20) NOT NULL,
+  `Shpm_Status` VARCHAR(30) NOT NULL DEFAULT 'Pending Pickup'
+                  COMMENT 'Pending Pickup|In Transit|Out for Delivery|Delivered|RTS',
+  `Shpm_Dt`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`Shpm_ID`),
+  CONSTRAINT `fk_shipment_order`
+    FOREIGN KEY (`Shpm_OrdID`) REFERENCES `ORDER`(`Ord_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Table: DELIVERY_ATTEMPT
+-- Each delivery attempt logged by a rider
+-- ============================================================
+DROP TABLE IF EXISTS `DELIVERY_ATTEMPT`;
+CREATE TABLE `DELIVERY_ATTEMPT` (
+  `Atmp_ID`    VARCHAR(20) NOT NULL,
+  `Atmp_RdrID` VARCHAR(20) NOT NULL,
+  `Atmp_ShpmID`VARCHAR(20) NOT NULL,
+  `Atmp_Rslt`  VARCHAR(30) NOT NULL DEFAULT 'Pending'
+                 COMMENT 'Successful | Failed | Unavailable',
+  `Atmp_Notes` VARCHAR(255) DEFAULT NULL,
+  `Atmp_Dt`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`Atmp_ID`),
+  CONSTRAINT `fk_attempt_rider`
+    FOREIGN KEY (`Atmp_RdrID`) REFERENCES `RIDER`(`Rdr_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_attempt_shipment`
+    FOREIGN KEY (`Atmp_ShpmID`) REFERENCES `SHIPMENT`(`Shpm_ID`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- SEED DATA — Default Records
+-- Password for all accounts: ninja123
+-- Hash: $2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi
+-- ============================================================
+
+-- Admin
+INSERT INTO `ADMIN_ACCOUNT` (`Adm_ID`, `Adm_Name`, `Adm_Email`, `Adm_Pass`) VALUES
+('ADM00001', 'Super Admin', 'admin@ninjavan.ph', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+
+-- Hubs
+INSERT INTO `HUB` (`Hub_ID`, `Hub_Name`, `Hub_Addr`, `Hub_Phone`, `Hub_Type`, `Hub_Area`) VALUES
+('HUB00001', 'Makati Main Hub',    'Ayala Ave, Makati City',           '09171234567', 'Distribution Center', 'Metro Manila'),
+('HUB00002', 'QC North Hub',       'Quezon Ave, Quezon City',          '09181234567', 'Sorting Hub',         'Metro Manila'),
+('HUB00003', 'Cebu Hub',           'N. Bacalso Ave, Cebu City',        '09191234567', 'Distribution Center', 'Cebu'),
+('HUB00004', 'Davao Southern Hub', 'Quimpo Blvd, Davao City',          '09201234567', 'Sorting Hub',         'Davao');
+
+-- Service Types
+INSERT INTO `SERVICE_TYPE` (`Svc_ID`, `Svc_Name`) VALUES
+('SVC00001', 'Standard Delivery'),
+('SVC00002', 'Express Delivery'),
+('SVC00003', 'Same-Day Delivery'),
+('SVC00004', 'Next-Day Delivery'),
+('SVC00005', 'COD Standard');
+
+-- Users (shippers)
+INSERT INTO `USER_ACCOUNT` (`Usr_ID`, `Usr_Name`, `Usr_Email`, `Usr_Pass`, `Usr_Phone`, `Usr_Type`, `Usr_Status`) VALUES
+('USR00001', 'Juan Dela Cruz',  'juan@email.com',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '09171111111', 'shipper', 'Active'),
+('USR00002', 'Maria Santos',    'maria@email.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '09172222222', 'shipper', 'Active'),
+('USR00003', 'Ryo Yamada',      'ryo@ninjavan.ph', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '09173333333', 'rider',   'Active'),
+('USR00004', 'Carlo Mendoza',   'carlo@ninjavan.ph','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi','09174444444', 'rider',   'Active'),
+('USR00005', 'Sarah Staff',     'staff@ninjavan.ph','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi','09175555555', 'staff',   'Active');
+
+-- Shippers
+INSERT INTO `SHIPPER` (`Shpr_ID`, `Shpr_UsrID`, `Shpr_BizName`, `Shpr_PickAddr`) VALUES
+('SHPR0001', 'USR00001', 'JDC Supplies',        'Blk 1 Lot 2, Makati City'),
+('SHPR0002', 'USR00002', 'Maria Fashion Store', 'Unit 3, Taguig City');
+
+-- Staff
+INSERT INTO `STAFF` (`Stf_ID`, `Stf_UsrID`, `Stf_HubID`, `Stf_Role`) VALUES
+('STF00001', 'USR00005', 'HUB00001', 'Branch Manager');
+
+-- Riders
+INSERT INTO `RIDER` (`Rdr_ID`, `Rdr_UsrID`, `Rdr_Name`, `Rdr_Phone`, `Rdr_VhcTyp`, `Rdr_HubID`, `Rdr_Status`) VALUES
+('RDR00001', 'USR00003', 'Ryo Yamada',    '09173333333', 'Motorcycle', 'HUB00001', 'Active'),
+('RDR00002', 'USR00004', 'Carlo Mendoza', '09174444444', 'Motorcycle', 'HUB00001', 'Active');
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================================================
+-- LOGIN CREDENTIALS SUMMARY
+-- ============================================================
+-- Role     | Email                | Password
+-- ---------|----------------------|---------
+-- Admin    | admin@ninjavan.ph    | ninja123
+-- Staff    | staff@ninjavan.ph   | ninja123
+-- Shipper  | juan@email.com       | ninja123
+-- Shipper  | maria@email.com      | ninja123
+-- Rider    | ryo@ninjavan.ph      | ninja123
+-- Rider    | carlo@ninjavan.ph    | ninja123
+-- ============================================================
+-- END OF SCRIPT
+-- ============================================================
